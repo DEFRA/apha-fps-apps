@@ -45,7 +45,7 @@ internal sealed class RefreshPeriodPscStep : RecreateSummariesExecutionStepBase
                 Project = psc.Project,
                 OracleProjectCode = p.OracleProjectCode,
                 SubAccountCode = p.SubAccountCode,
-                IsDefraProject = (p.IsDefraProject ?? 0) == 0 ? "No" : "Yes",
+                IsDefraProject = p.IsDefraProject == 0 ? "No" : "Yes",
                 Opc = cc != null ? cc.ProfitCentre : null,
                 Occ = cc != null ? cc.CostCentre : null,
                 Month = psc.Month,
