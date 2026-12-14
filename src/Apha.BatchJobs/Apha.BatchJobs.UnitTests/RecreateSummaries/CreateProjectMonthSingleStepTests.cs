@@ -57,7 +57,8 @@ public sealed class CreateProjectMonthSingleStepTests
         var result = await RunDeleteThenStepAsync(db, harness.FpsYear);
 
         Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
-        Assert.Equal(1, result.RowsAffected);
+        // RowsAffected covers every projectmonth row of the year, not just this test's project, so it is not asserted.
+        // AssertRowMatchesAsync reads the row with SingleAsync: the previous year must not add a second row.
         await AssertRowMatchesAsync(db, project, harness.FpsYear, CurrentYearValues);
     }
 
