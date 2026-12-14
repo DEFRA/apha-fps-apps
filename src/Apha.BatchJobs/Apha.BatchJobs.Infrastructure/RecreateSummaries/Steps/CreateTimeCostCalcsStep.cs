@@ -13,6 +13,7 @@ internal sealed class CreateTimeCostCalcsStep : RecreateSummariesExecutionStepBa
     {
         var db = context.DbContext;
 
+        // NULLs follow the baseline, except workgroup: it is part of the key and NOT NULL, so it defaults to ''.
         // ChargeRate, Pay, NonPay and OverHead are cast to numeric(19,4), not money: PostgreSQL money keeps
         // 2 decimal places, while SQL Server money and the target columns keep 4 (DBA check A13, D5.3).
         return await db.Database.ExecuteSqlInterpolatedAsync($@"
@@ -24,31 +25,27 @@ SELECT DISTINCT
     tcv.parentproject,
     mt.month,
     vps.pactid,
-    COALESCE(wgg.gradecode, ''),
-    COALESCE(vps.name, ''),
+    wgg.gradecode,
+    vps.name,
     (
         CASE p.isdefraproject
-            WHEN 0 THEN COALESCE(pcg.chargerate::numeric, 0::numeric)
-            ELSE COALESCE(pcg.defrachargerate::numeric, 0::numeric)
+            WHEN 0 THEN pcg.chargerate::numeric
+            ELSE pcg.defrachargerate::numeric
         END
     )::numeric(19,4),
     CASE WHEN prg.sector_name = 'Charge' THEN 'Charge' ELSE 'Free' END,
-    COALESCE(mt.hours, 0),
-    CASE
-        WHEN prg.sector_name = 'Charge'
-            THEN (
-                COALESCE(mt.hours, 0)::numeric *
-                CASE p.isdefraproject
-                    WHEN 0 THEN COALESCE(pcg.chargerate::numeric, 0)
-                    ELSE COALESCE(pcg.defrachargerate::numeric, 0)
-                END
-            )::double precision
-        ELSE 0::double precision
-    END,
-    COALESCE(pc.division, ''),
-    (COALESCE(mt.hours, 0)::numeric * COALESCE(pcg.payrate::numeric, 0))::numeric(19,4),
-    (COALESCE(mt.hours, 0)::numeric * COALESCE(pcg.npr::numeric, 0))::numeric(19,4),
-    (COALESCE(mt.hours, 0)::numeric * COALESCE(pcg.ohr::numeric, 0))::numeric(19,4),
+    mt.hours,
+    (
+        CASE WHEN prg.sector_name = 'Charge' THEN mt.hours ELSE 0 END::numeric *
+        CASE p.isdefraproject
+            WHEN 0 THEN pcg.chargerate::numeric
+            ELSE pcg.defrachargerate::numeric
+        END
+    )::double precision,
+    pc.division,
+    (mt.hours::numeric * pcg.payrate::numeric)::numeric(19,4),
+    (mt.hours::numeric * pcg.npr::numeric)::numeric(19,4),
+    (mt.hours::numeric * pcg.ohr::numeric)::numeric(19,4),
     p.fpsyear
 FROM fps.tblkpprofitcentre pc
 JOIN fps.profitcentregrade pcg

@@ -87,6 +87,45 @@ public sealed class CreateTimeCostCalcsStepTests
     }
 
     [SkippableFact]
+    public async Task ExecuteCoreAsync_NullSourceValues_StayNullAsInBaseline()
+    {
+        // D5.4: the step used to store '' or 0 where the baseline stores NULL.
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+
+        var (project, jobCode, pactId, workGroup) = await SeedOneTimeEntryAsync(harness, hours: "8", chargeRate: "10", payRate: "5", npr: "2", ohr: "1");
+
+        try
+        {
+            await harness.ExecuteSqlAsync($@"
+                UPDATE fps.workgroupgrade SET gradecode = NULL
+                WHERE workgroup = '{workGroup}' AND fpsyear = {harness.FpsYear};
+
+                UPDATE fps.profitcentregrade SET npr = NULL
+                WHERE pcgrade IN (SELECT profitcentregrade FROM fps.workgroupgrade
+                                  WHERE workgroup = '{workGroup}' AND fpsyear = {harness.FpsYear})
+                  AND fpsyear = {harness.FpsYear};");
+        }
+        catch (PostgresException ex) when (ex.SqlState == "23502")
+        {
+            Skip.If(true, $"The test database does not allow the NULL source values ({ex.MessageText}).");
+        }
+
+        var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+        var deleteResult = await new DeleteTimeCostCalcsStep().ExecuteAsync(context, CancellationToken.None);
+        Assert.True(deleteResult.Status == StepStatus.Success, deleteResult.ErrorMessage);
+
+        var result = await new CreateTimeCostCalcsStep().ExecuteAsync(context, CancellationToken.None);
+        Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
+
+        var row = await db.RsTimeCostCalcs.AsNoTracking()
+            .SingleAsync(x => x.Project == project && x.JobCode == jobCode && x.StaffId == pactId);
+        Assert.Null(row.GradeCode);   // not ''
+        Assert.Null(row.NonPay);      // not 0
+        Assert.Equal(8m * 5m, row.Pay);
+    }
+
+    [SkippableFact]
     public async Task ExecuteCoreAsync_NullDefraFlag_UsesDefraRateAsInBaseline()
     {
         // D5.2: the baseline's CASE isdefraproject WHEN 0 ... ELSE DefraChargeRate charges the Defra rate when
