@@ -132,8 +132,8 @@ public sealed class CreateProjectMonthCumulativeStepTests
     [SkippableFact]
     public async Task ExecuteCoreAsync_PeriodNameStoredUnderAnotherYear_CountsEachMonthOnce()
     {
-        // DBA check A5: tblkperiodmonth holds some period names 2-3 times. A copy under another year
-        // is left out by the year join, so each month counts once, as in the baseline's one-year database.
+        // tblkperiodmonth is a view over tblperiod and tblperiodmonth, so a period name stored under
+        // two years (DBA check A5) gives its months twice. The year join must count each month once.
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
         var db = harness.DbContext;
         var project = harness.Id("P1");
@@ -141,16 +141,16 @@ public sealed class CreateProjectMonthCumulativeStepTests
 
         try
         {
-            // A second copy of the period's months, under the previous year (rolled back with the test).
+            // The same period under the previous year (rolled back with the test).
             await harness.ExecuteSqlAsync($@"
-                INSERT INTO fps.tblkperiodmonth (periodname, monthno, endmonth, fpsyear)
-                SELECT DISTINCT periodname, monthno, endmonth, {harness.FpsYear - 1}
-                FROM fps.tblkperiodmonth
-                WHERE periodname = '{period.PeriodName}';");
+                INSERT INTO fps.tblperiod (periodname, periodtype, startperiod, endperiod, finalsummariesrun, periodlocked, fpsyear)
+                SELECT periodname, periodtype, startperiod, endperiod, finalsummariesrun, periodlocked, {harness.FpsYear - 1}
+                FROM fps.tblperiod
+                WHERE periodname = '{period.PeriodName}' AND fpsyear = {harness.FpsYear};");
         }
-        catch (Npgsql.PostgresException ex) when (ex.SqlState is "23505" or "23503")
+        catch (Npgsql.PostgresException ex) when (ex.SqlState is "23505" or "23503" or "23514")
         {
-            Skip.If(true, $"The test database does not allow a copy of a tblkperiodmonth row ({ex.SqlState}).");
+            Skip.If(true, $"The test database does not allow the period under FPS year {harness.FpsYear - 1} ({ex.SqlState}).");
         }
 
         await SeedMonthsAsync(harness, project, harness.FpsYear, period.Months, MonthValues.Standard);
