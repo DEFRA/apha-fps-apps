@@ -1670,6 +1670,7 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.Volume).HasColumnName("volume");
             entity.Property(e => e.TestPrice).HasColumnName("testprice");
             entity.Property(e => e.TotalCost).HasColumnName("totalcost");
+            entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
         });
 
         modelBuilder.Entity<RsProjSubContractTable>(entity =>
@@ -1687,7 +1688,7 @@ public class BatchJobsDbContext : DbContext
         modelBuilder.Entity<RsPeriodProjSubContractTable>(entity =>
         {
             entity.ToTable("period_proj_subcontract", schema: "fps");
-            entity.HasKey(e => new { e.Period, e.SubContCounter });
+            entity.HasKey(e => new { e.Period, e.SubContCounter, e.FpsYear });
             entity.Property(e => e.Period).HasColumnName("period");
             entity.Property(e => e.SubContCounter).HasColumnName("subcontcounter");
             entity.Property(e => e.Project).HasColumnName("project");
@@ -1696,7 +1697,7 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.IsDefraProject).HasColumnName("isdefraproject");
             entity.Property(e => e.Opc).HasColumnName("opc");
             entity.Property(e => e.Occ).HasColumnName("occ");
-            entity.Property(e => e.Month).HasColumnName("month").HasConversion<double>();
+            entity.Property(e => e.Month).HasColumnName("month").HasConversion<double?>();
             entity.Property(e => e.Amount).HasColumnName("amount");
             entity.Property(e => e.AcctCode).HasColumnName("acctcode");
             entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
@@ -1734,6 +1735,7 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.Overhead).HasColumnName("overhead").HasColumnType("money");
             entity.Property(e => e.Time).HasColumnName("time");
             entity.Property(e => e.TotalCost).HasColumnName("totalcost").HasColumnType("money");
+            entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
         });
 
         modelBuilder.Entity<RsRecreateSummariesLogTable>(entity =>

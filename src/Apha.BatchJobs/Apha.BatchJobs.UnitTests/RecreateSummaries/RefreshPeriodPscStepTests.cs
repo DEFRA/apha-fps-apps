@@ -73,10 +73,16 @@ public sealed class RefreshPeriodPscStepTests
     }
 
     [SkippableFact]
-    public async Task ExecuteCoreAsync_IgnoresNullMonthRows()
+    public async Task ExecuteCoreAsync_CopiesNullMonthRows_AsBaseline()
     {
+        // The baseline copies subcontract rows with no month.
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
         var db = harness.DbContext;
+
+        var monthNullable = await harness.ScalarStringAsync(@"
+            SELECT is_nullable FROM information_schema.columns
+            WHERE table_schema = 'fps' AND table_name = 'period_proj_subcontract' AND column_name = 'month'");
+        Skip.If(monthNullable != "YES", "period_proj_subcontract.month does not allow NULL in the test database.");
 
         var period = 93;
         var project = harness.Id("PRJPSCNULL");
@@ -112,10 +118,12 @@ public sealed class RefreshPeriodPscStepTests
 
         Assert.Equal(StepStatus.Success, result.Status);
 
-        var rows = await db.RsPeriodProjSubContract.AsNoTracking()
-            .Where(x => x.Period == period && x.Project == project)
-            .ToListAsync();
+        var row = await db.RsPeriodProjSubContract.AsNoTracking()
+            .SingleAsync(x => x.Period == period && x.Project == project && x.SubContCounter == subContCounter);
 
-        Assert.Empty(rows);
+        Assert.Null(row.Month);
+        Assert.Equal(125m, row.Amount);
+        Assert.Equal("A2", row.AcctCode);
+        Assert.Equal(harness.FpsYear, row.FpsYear);
     }
 }

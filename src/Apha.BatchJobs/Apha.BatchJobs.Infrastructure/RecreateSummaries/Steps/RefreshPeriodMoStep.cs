@@ -21,8 +21,9 @@ internal sealed class RefreshPeriodMoStep : RecreateSummariesExecutionStepBase
         var db = context.DbContext;
         var fpsYear = context.FpsYear;
 
+        // Delete only this year's snapshot: all years share the table.
         await db.RsPeriodMonthlyOutput
-            .Where(x => x.Period == _period)
+            .Where(x => x.Period == _period && x.FpsYear == fpsYear)
             .ExecuteDeleteAsync(cancellationToken);
 
         // Keep the SERIAL sequence in sync with current table state.
@@ -55,6 +56,7 @@ internal sealed class RefreshPeriodMoStep : RecreateSummariesExecutionStepBase
             FROM fps.monthlyoutput AS mo
             INNER JOIN fps.workgroup AS wg
                 ON mo.workgroup = wg.workgroup
+               AND wg.fpsyear = mo.fpsyear
             INNER JOIN fps.tlkptestreqmt AS tr
                 ON mo.buyer = tr.projectbuyercode
                AND mo.testcode = tr.testcode

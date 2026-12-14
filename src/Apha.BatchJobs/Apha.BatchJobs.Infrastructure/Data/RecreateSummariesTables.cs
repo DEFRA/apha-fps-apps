@@ -334,6 +334,7 @@ internal sealed class RsPeriodMonthlyOutputTable
     public double? Volume { get; set; }
     public decimal? TestPrice { get; set; }
     public decimal? TotalCost { get; set; }
+    public int? FpsYear { get; set; }
 }
 
 internal sealed class RsProjSubContractTable
@@ -356,7 +357,7 @@ internal sealed class RsPeriodProjSubContractTable
     public string? IsDefraProject { get; set; }
     public string? Opc { get; set; }
     public double? Occ { get; set; }
-    public int Month { get; set; }
+    public int? Month { get; set; }
     public decimal? Amount { get; set; }
     public string? AcctCode { get; set; }
     public int FpsYear { get; set; }
@@ -390,4 +391,5 @@ internal sealed class RsPeriodTimeCostCalcsTable
     public decimal? Overhead { get; set; }
     public double? Time { get; set; }
     public decimal? TotalCost { get; set; }
+    public int? FpsYear { get; set; }
 }
