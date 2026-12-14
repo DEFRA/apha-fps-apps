@@ -13,15 +13,16 @@ internal sealed class CreateProjectMonthCaseworkStep : RecreateSummariesExecutio
     {
         var db = context.DbContext;
 
-        // Preserve legacy data-shape logic while making year explicit in the shared multi-year DB.
+        // As sp_CreateProjectMonthCasework: NULL debit or credit stays NULL. Cast through numeric so the SQL
+        // works whether the view gives money, numeric or double precision.
         return await db.Database.ExecuteSqlInterpolatedAsync($@"
             INSERT INTO fps.projectmonthcasework (project, monthno, fpsyear, cwdebit, cwcredit)
             SELECT DISTINCT
                 q.project,
                 q.monthno,
                 q.fpsyear,
-                COALESCE(q.cwdebit::numeric, 0::numeric)::double precision,
-                COALESCE(q.cwcredit::numeric, 0::numeric)::double precision
+                q.cwdebit::numeric::double precision,
+                q.cwcredit::numeric::double precision
             FROM fps.qryprojectmonthcw q
             WHERE q.fpsyear = {context.FpsYear};", cancellationToken);
     }
