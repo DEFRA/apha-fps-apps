@@ -201,7 +201,11 @@ public sealed class CreateFpsTotalsStepTests
         Skip.IfNot(await AllowsNullAsync("budget_cvl") && await AllowsNullAsync("profit"),
             "tlkpproject.budget_cvl or profit does not allow NULL in the test database.");
 
+        // One income is NULL where the schema allows it: custincome first, otherwise transferincome.
         var custIncomeNull = await AllowsNullAsync("custincome");
+        var transferIncomeNull = !custIncomeNull && await AllowsNullAsync("transferincome");
+        var expectedCustIncome = custIncomeNull ? 0m : 100m;
+        var expectedTransferIncome = transferIncomeNull ? 0m : 200m;
         var pvsIncomeNull = await AllowsNullAsync("pvsincome");
         var caseworkNull = await AllowsNullAsync("plancaseworkdebit");
         var managerNull = await AllowsNullAsync("manager");
@@ -219,7 +223,7 @@ public sealed class CreateFpsTotalsStepTests
                  contract, plancaseworkdebit, pvsincome, budget_cvl, profit, manager, isdefraproject,
                  incomeaccountcode, fpsyear)
             VALUES
-                ('{project}', 'Project', '{program}', 'Cust', 200::money,
+                ('{project}', 'Project', '{program}', 'Cust', {(transferIncomeNull ? "NULL" : "200::money")},
                  {(custIncomeNull ? "NULL" : "100::money")}, 'Active', 'General', 'Contract',
                  {(caseworkNull ? "NULL" : "10::money")}, {(pvsIncomeNull ? "NULL" : "5::money")},
                  NULL, NULL, {(managerNull ? "NULL" : "'Mgr'")}, 0, 'IA1', {harness.FpsYear});
@@ -247,9 +251,9 @@ public sealed class CreateFpsTotalsStepTests
 
         // NOT NULL columns (D2.1)
         Assert.Equal(program, row.Program);
-        Assert.Equal(custIncomeNull ? 0m : 100m, row.CustIncome);
-        Assert.Equal(200m, row.TransferIncome);
-        Assert.Equal(custIncomeNull ? 200m : 300m, row.TotalIncome);
+        Assert.Equal(expectedCustIncome, row.CustIncome);
+        Assert.Equal(expectedTransferIncome, row.TransferIncome);
+        Assert.Equal(expectedCustIncome + expectedTransferIncome, row.TotalIncome);
 
         // Nullable columns keep NULL, as in the baseline
         Assert.Null(row.BudgetCvl);
