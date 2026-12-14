@@ -14,7 +14,12 @@ namespace Apha.BatchJobs.UnitTests.RecreateSummaries;
 [Trait("Category", "Integration")]
 public sealed class LogRecreateSummariesStepTests
 {
-    [SkippableFact]
+    // The step calls setval on fps.recreatesummaries_log_id_seq, and sequence changes are not rolled back
+    // with the test transaction. Remove the Skip only when running against an isolated database.
+    private const string SharedSequenceSkipReason =
+        "Changes fps.recreatesummaries_log_id_seq, which is not rolled back; run only against an isolated database.";
+
+    [Fact(Skip = SharedSequenceSkipReason)]
     public async Task ExecuteCoreAsync_SuccessPath()
     {
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
@@ -42,7 +47,7 @@ public sealed class LogRecreateSummariesStepTests
         Assert.True((DateTime.UtcNow - row.DateDone).TotalSeconds < 10); // DateDone is recent
     }
 
-    [SkippableFact]
+    [Fact(Skip = SharedSequenceSkipReason)]
     public async Task ExecuteCoreAsync_MonthWithoutPeriod_StoresRunYear()
     {
         // D14.3: the year was looked up from tblperiod and stored as 0 when the run's period was missing.
@@ -61,7 +66,7 @@ public sealed class LogRecreateSummariesStepTests
         Assert.Equal(harness.FpsYear, row.FpsYear);
     }
 
-    [SkippableFact]
+    [Fact(Skip = SharedSequenceSkipReason)]
     public async Task ExecuteCoreAsync_ResyncsSequenceWhenBehindExistingExplicitIdRows()
     {
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
