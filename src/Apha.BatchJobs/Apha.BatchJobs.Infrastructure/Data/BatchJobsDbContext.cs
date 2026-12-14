@@ -1555,6 +1555,7 @@ public class BatchJobsDbContext : DbContext
             entity.HasKey(e => new { e.PeriodName, e.MonthNo });
             entity.Property(e => e.PeriodName).HasColumnName("periodname");
             entity.Property(e => e.MonthNo).HasColumnName("monthno").HasConversion<double>();
+            entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
         });
 
         modelBuilder.Entity<RsTblkpProfitCentreTable>(entity =>

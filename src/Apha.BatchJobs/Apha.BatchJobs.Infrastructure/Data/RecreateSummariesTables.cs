@@ -275,6 +275,7 @@ internal sealed class RsTblkPeriodMonthTable
 {
     public required string PeriodName { get; set; }
     public int MonthNo { get; set; }
+    public int? FpsYear { get; set; }
 }
 
 internal sealed class RsRecreateSummariesLogTable
