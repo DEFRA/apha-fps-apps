@@ -182,4 +182,68 @@ public sealed class CreateFpsTotalsStepTests
         
         Assert.Equal(1, totalRowsForProject);
     }
+
+    [SkippableFact]
+    public async Task ExecuteCoreAsync_NullHandling_FollowsBaselineExceptNotNullColumns()
+    {
+        // Baseline: the four view totals, pvsincome, plancaseworkdebit and totalpaycosts default to 0; the other
+        // tlkpproject columns pass through. D2.1: custincome, transferincome and totalincome are NOT NULL in
+        // fpsyeartotals, so they default to 0.
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+
+        foreach (var column in new[] { "custincome", "budget_cvl", "profit", "pvsincome", "plancaseworkdebit" })
+        {
+            var isNullable = await harness.ScalarStringAsync($@"
+                SELECT is_nullable FROM information_schema.columns
+                WHERE table_schema = 'fps' AND table_name = 'tlkpproject' AND column_name = '{column}'");
+            Skip.If(isNullable != "YES", $"tlkpproject.{column} does not allow NULL in the test database.");
+        }
+
+        var project = harness.Id("PRJ_NULLS");
+        var program = $"P{harness.Prefix[2..6]}N";
+
+        // No cost rows for this project, so all four views return nothing for it.
+        await harness.ExecuteSqlAsync($@"
+            INSERT INTO fps.tlkpprogram (programno, fpsyear, sector_name)
+            VALUES ('{program}', {harness.FpsYear}, 'charge');
+
+            INSERT INTO fps.tlkpproject
+                (parentproject, projecttitle, program, customer, transferincome, custincome, projectstatus, disease,
+                 contract, plancaseworkdebit, pvsincome, budget_cvl, profit, isdefraproject, incomeaccountcode, fpsyear)
+            VALUES
+                ('{project}', 'Project', '{program}', 'Cust', 200::money, NULL, 'Active', 'General',
+                 'Contract', NULL, NULL, NULL, NULL, 0, 'IA1', {harness.FpsYear});
+        ");
+
+        var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+        var deleteResult = await new DeleteFpsTotalsStep().ExecuteAsync(context, CancellationToken.None);
+        Assert.True(deleteResult.Status == StepStatus.Success, deleteResult.ErrorMessage);
+
+        var result = await new CreateFpsTotalsStep().ExecuteAsync(context, CancellationToken.None);
+        Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
+
+        var row = await db.RsFpsYearTotals.AsNoTracking()
+            .SingleAsync(x => x.ParentProject == project && x.FpsYear == harness.FpsYear);
+
+        // Zero defaults, as in the baseline
+        Assert.Equal(0m, row.TotalAdditionalCosts);
+        Assert.Equal(0d, row.TotalAnimalCosts);
+        Assert.Equal(0d, row.TotalStaffCosts);
+        Assert.Equal(0d, row.TotalTestCosts);
+        Assert.Equal(0d, row.TotalCosts);
+        Assert.Equal(0m, row.PvsIncome);
+        Assert.Equal(0m, row.PlanCaseworkDebit);
+        Assert.Equal(0d, row.TotalPayCosts);
+
+        // NOT NULL columns (D2.1)
+        Assert.Equal(program, row.Program);
+        Assert.Equal(0m, row.CustIncome);
+        Assert.Equal(200m, row.TransferIncome);
+        Assert.Equal(200m, row.TotalIncome);
+
+        // Nullable columns keep NULL, as in the baseline
+        Assert.Null(row.BudgetCvl);
+        Assert.Null(row.RequiredProfit);
+    }
 }
