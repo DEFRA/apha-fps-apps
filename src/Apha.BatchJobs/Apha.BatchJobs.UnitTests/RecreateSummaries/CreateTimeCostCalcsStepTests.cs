@@ -87,42 +87,64 @@ public sealed class CreateTimeCostCalcsStepTests
     }
 
     [SkippableFact]
-    public async Task ExecuteCoreAsync_NullSourceValues_StayNullAsInBaseline()
+    public async Task ExecuteCoreAsync_NullNonPayRate_StaysNullAsInBaseline()
     {
-        // D5.4: the step used to store '' or 0 where the baseline stores NULL.
+        // D5.4: the step used to store 0 where the baseline stores NULL.
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
-        var db = harness.DbContext;
-
         var (project, jobCode, pactId, workGroup) = await SeedOneTimeEntryAsync(harness, hours: "8", chargeRate: "10", payRate: "5", npr: "2", ohr: "1");
 
+        await SetNullOrSkipAsync(harness, "profitcentregrade.npr", $@"
+            UPDATE fps.profitcentregrade SET npr = NULL
+            WHERE pcgrade IN (SELECT profitcentregrade FROM fps.workgroupgrade
+                              WHERE workgroup = '{workGroup}' AND fpsyear = {harness.FpsYear})
+              AND fpsyear = {harness.FpsYear};");
+
+        var row = await RunDeleteThenStepAsync(harness, project, jobCode, pactId);
+        Assert.Null(row.NonPay);          // not 0
+        Assert.Equal(8m * 5m, row.Pay);   // other rates unaffected
+    }
+
+    [SkippableFact]
+    public async Task ExecuteCoreAsync_NullGradeCode_StaysNullAsInBaseline()
+    {
+        // D5.4: the step used to store '' where the baseline stores NULL.
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var (project, jobCode, pactId, workGroup) = await SeedOneTimeEntryAsync(harness, hours: "8", chargeRate: "10", payRate: "5", npr: "2", ohr: "1");
+
+        await SetNullOrSkipAsync(harness, "workgroupgrade.gradecode", $@"
+            UPDATE fps.workgroupgrade SET gradecode = NULL
+            WHERE workgroup = '{workGroup}' AND fpsyear = {harness.FpsYear};");
+
+        var row = await RunDeleteThenStepAsync(harness, project, jobCode, pactId);
+        Assert.Null(row.GradeCode);       // not ''
+    }
+
+    private static async Task SetNullOrSkipAsync(RecreateSummariesPostgresTestHarness harness, string column, string sql)
+    {
         try
         {
-            await harness.ExecuteSqlAsync($@"
-                UPDATE fps.workgroupgrade SET gradecode = NULL
-                WHERE workgroup = '{workGroup}' AND fpsyear = {harness.FpsYear};
-
-                UPDATE fps.profitcentregrade SET npr = NULL
-                WHERE pcgrade IN (SELECT profitcentregrade FROM fps.workgroupgrade
-                                  WHERE workgroup = '{workGroup}' AND fpsyear = {harness.FpsYear})
-                  AND fpsyear = {harness.FpsYear};");
+            await harness.ExecuteSqlAsync(sql);
         }
         catch (PostgresException ex) when (ex.SqlState == "23502")
         {
-            Skip.If(true, $"The test database does not allow the NULL source values ({ex.MessageText}).");
+            Skip.If(true, $"{column} is NOT NULL in the test database.");
         }
+    }
 
+    private static async Task<RsTimeCostCalcsTable> RunDeleteThenStepAsync(
+        RecreateSummariesPostgresTestHarness harness, string project, string jobCode, string pactId)
+    {
+        var db = harness.DbContext;
         var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+
         var deleteResult = await new DeleteTimeCostCalcsStep().ExecuteAsync(context, CancellationToken.None);
         Assert.True(deleteResult.Status == StepStatus.Success, deleteResult.ErrorMessage);
 
         var result = await new CreateTimeCostCalcsStep().ExecuteAsync(context, CancellationToken.None);
         Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
 
-        var row = await db.RsTimeCostCalcs.AsNoTracking()
+        return await db.RsTimeCostCalcs.AsNoTracking()
             .SingleAsync(x => x.Project == project && x.JobCode == jobCode && x.StaffId == pactId);
-        Assert.Null(row.GradeCode);   // not ''
-        Assert.Null(row.NonPay);      // not 0
-        Assert.Equal(8m * 5m, row.Pay);
     }
 
     [SkippableFact]
