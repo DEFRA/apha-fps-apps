@@ -189,16 +189,22 @@ public sealed class CreateFpsTotalsStepTests
         // Baseline: the four view totals, pvsincome, plancaseworkdebit and totalpaycosts default to 0; the other
         // tlkpproject columns pass through. D2.1: custincome, transferincome and totalincome are NOT NULL in
         // fpsyeartotals, so they default to 0.
+        // Source columns that allow NULL get NULL; the others get a value, so the test runs on any schema.
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
         var db = harness.DbContext;
 
-        foreach (var column in new[] { "custincome", "budget_cvl", "profit", "pvsincome", "plancaseworkdebit" })
-        {
-            var isNullable = await harness.ScalarStringAsync($@"
+        async Task<bool> AllowsNullAsync(string column) =>
+            await harness.ScalarStringAsync($@"
                 SELECT is_nullable FROM information_schema.columns
-                WHERE table_schema = 'fps' AND table_name = 'tlkpproject' AND column_name = '{column}'");
-            Skip.If(isNullable != "YES", $"tlkpproject.{column} does not allow NULL in the test database.");
-        }
+                WHERE table_schema = 'fps' AND table_name = 'tlkpproject' AND column_name = '{column}'") == "YES";
+
+        Skip.IfNot(await AllowsNullAsync("budget_cvl") && await AllowsNullAsync("profit"),
+            "tlkpproject.budget_cvl or profit does not allow NULL in the test database.");
+
+        var custIncomeNull = await AllowsNullAsync("custincome");
+        var pvsIncomeNull = await AllowsNullAsync("pvsincome");
+        var caseworkNull = await AllowsNullAsync("plancaseworkdebit");
+        var managerNull = await AllowsNullAsync("manager");
 
         var project = harness.Id("PRJ_NULLS");
         var program = $"P{harness.Prefix[2..6]}N";
@@ -210,10 +216,13 @@ public sealed class CreateFpsTotalsStepTests
 
             INSERT INTO fps.tlkpproject
                 (parentproject, projecttitle, program, customer, transferincome, custincome, projectstatus, disease,
-                 contract, plancaseworkdebit, pvsincome, budget_cvl, profit, isdefraproject, incomeaccountcode, fpsyear)
+                 contract, plancaseworkdebit, pvsincome, budget_cvl, profit, manager, isdefraproject,
+                 incomeaccountcode, fpsyear)
             VALUES
-                ('{project}', 'Project', '{program}', 'Cust', 200::money, NULL, 'Active', 'General',
-                 'Contract', NULL, NULL, NULL, NULL, 0, 'IA1', {harness.FpsYear});
+                ('{project}', 'Project', '{program}', 'Cust', 200::money,
+                 {(custIncomeNull ? "NULL" : "100::money")}, 'Active', 'General', 'Contract',
+                 {(caseworkNull ? "NULL" : "10::money")}, {(pvsIncomeNull ? "NULL" : "5::money")},
+                 NULL, NULL, {(managerNull ? "NULL" : "'Mgr'")}, 0, 'IA1', {harness.FpsYear});
         ");
 
         var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
@@ -231,19 +240,20 @@ public sealed class CreateFpsTotalsStepTests
         Assert.Equal(0d, row.TotalAnimalCosts);
         Assert.Equal(0d, row.TotalStaffCosts);
         Assert.Equal(0d, row.TotalTestCosts);
-        Assert.Equal(0d, row.TotalCosts);
-        Assert.Equal(0m, row.PvsIncome);
-        Assert.Equal(0m, row.PlanCaseworkDebit);
+        Assert.Equal(caseworkNull ? 0d : 10d, row.TotalCosts);
+        Assert.Equal(pvsIncomeNull ? 0m : 5m, row.PvsIncome);
+        Assert.Equal(caseworkNull ? 0m : 10m, row.PlanCaseworkDebit);
         Assert.Equal(0d, row.TotalPayCosts);
 
         // NOT NULL columns (D2.1)
         Assert.Equal(program, row.Program);
-        Assert.Equal(0m, row.CustIncome);
+        Assert.Equal(custIncomeNull ? 0m : 100m, row.CustIncome);
         Assert.Equal(200m, row.TransferIncome);
-        Assert.Equal(200m, row.TotalIncome);
+        Assert.Equal(custIncomeNull ? 200m : 300m, row.TotalIncome);
 
         // Nullable columns keep NULL, as in the baseline
         Assert.Null(row.BudgetCvl);
         Assert.Null(row.RequiredProfit);
+        Assert.Equal(managerNull ? null : "Mgr", row.Manager);
     }
 }
