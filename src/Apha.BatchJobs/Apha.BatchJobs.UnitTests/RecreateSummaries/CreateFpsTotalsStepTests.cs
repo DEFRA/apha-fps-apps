@@ -190,6 +190,7 @@ public sealed class CreateFpsTotalsStepTests
         // tlkpproject columns pass through. D2.1: custincome, transferincome and totalincome are NOT NULL in
         // fpsyeartotals, so they default to 0.
         // Source columns that allow NULL get NULL; the others get a value, so the test runs on any schema.
+        // Where neither income allows NULL (as in dev), the income fallback cannot occur and is not tested.
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
         var db = harness.DbContext;
 
@@ -201,19 +202,25 @@ public sealed class CreateFpsTotalsStepTests
         Skip.IfNot(await AllowsNullAsync("budget_cvl") && await AllowsNullAsync("profit"),
             "tlkpproject.budget_cvl or profit does not allow NULL in the test database.");
 
-        // One income is NULL where the schema allows it: custincome first, otherwise transferincome.
         var custIncomeNull = await AllowsNullAsync("custincome");
-        var transferIncomeNull = !custIncomeNull && await AllowsNullAsync("transferincome");
-        var expectedCustIncome = custIncomeNull ? 0m : 100m;
-        var expectedTransferIncome = transferIncomeNull ? 0m : 200m;
+        var transferIncomeNull = await AllowsNullAsync("transferincome");
         var pvsIncomeNull = await AllowsNullAsync("pvsincome");
         var caseworkNull = await AllowsNullAsync("plancaseworkdebit");
         var managerNull = await AllowsNullAsync("manager");
 
+        // Project 1: custincome NULL where allowed, transferincome 200.
+        // Project 2, only where transferincome allows NULL: custincome 100, transferincome NULL.
         var project = harness.Id("PRJ_NULLS");
+        var transferProject = harness.Id("PRJ_NULLT");
         var program = $"P{harness.Prefix[2..6]}N";
 
-        // No cost rows for this project, so all four views return nothing for it.
+        var transferProjectRow = transferIncomeNull
+            ? $@",
+                ('{transferProject}', 'Project', '{program}', 'Cust', NULL, 100::money, 'Active', 'General', 'Contract',
+                 10::money, 5::money, NULL, NULL, 'Mgr', 0, 'IA1', {harness.FpsYear})"
+            : string.Empty;
+
+        // No cost rows for these projects, so all four views return nothing for them.
         await harness.ExecuteSqlAsync($@"
             INSERT INTO fps.tlkpprogram (programno, fpsyear, sector_name)
             VALUES ('{program}', {harness.FpsYear}, 'charge');
@@ -223,10 +230,10 @@ public sealed class CreateFpsTotalsStepTests
                  contract, plancaseworkdebit, pvsincome, budget_cvl, profit, manager, isdefraproject,
                  incomeaccountcode, fpsyear)
             VALUES
-                ('{project}', 'Project', '{program}', 'Cust', {(transferIncomeNull ? "NULL" : "200::money")},
+                ('{project}', 'Project', '{program}', 'Cust', 200::money,
                  {(custIncomeNull ? "NULL" : "100::money")}, 'Active', 'General', 'Contract',
                  {(caseworkNull ? "NULL" : "10::money")}, {(pvsIncomeNull ? "NULL" : "5::money")},
-                 NULL, NULL, {(managerNull ? "NULL" : "'Mgr'")}, 0, 'IA1', {harness.FpsYear});
+                 NULL, NULL, {(managerNull ? "NULL" : "'Mgr'")}, 0, 'IA1', {harness.FpsYear}){transferProjectRow};
         ");
 
         var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
@@ -251,13 +258,22 @@ public sealed class CreateFpsTotalsStepTests
 
         // NOT NULL columns (D2.1)
         Assert.Equal(program, row.Program);
-        Assert.Equal(expectedCustIncome, row.CustIncome);
-        Assert.Equal(expectedTransferIncome, row.TransferIncome);
-        Assert.Equal(expectedCustIncome + expectedTransferIncome, row.TotalIncome);
+        Assert.Equal(custIncomeNull ? 0m : 100m, row.CustIncome);
+        Assert.Equal(200m, row.TransferIncome);
+        Assert.Equal(custIncomeNull ? 200m : 300m, row.TotalIncome);
 
         // Nullable columns keep NULL, as in the baseline
         Assert.Null(row.BudgetCvl);
         Assert.Null(row.RequiredProfit);
         Assert.Equal(managerNull ? null : "Mgr", row.Manager);
+
+        if (transferIncomeNull)
+        {
+            var transferRow = await db.RsFpsYearTotals.AsNoTracking()
+                .SingleAsync(x => x.ParentProject == transferProject && x.FpsYear == harness.FpsYear);
+            Assert.Equal(100m, transferRow.CustIncome);
+            Assert.Equal(0m, transferRow.TransferIncome);
+            Assert.Equal(100m, transferRow.TotalIncome);
+        }
     }
 }
