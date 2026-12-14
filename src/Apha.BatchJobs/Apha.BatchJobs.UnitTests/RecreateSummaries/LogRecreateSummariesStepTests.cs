@@ -14,7 +14,7 @@ namespace Apha.BatchJobs.UnitTests.RecreateSummaries;
 [Trait("Category", "Integration")]
 public sealed class LogRecreateSummariesStepTests
 {
-    [Fact(Skip = "Requires a live Postgres instance; not run in CI.")]
+    [SkippableFact]
     public async Task ExecuteCoreAsync_SuccessPath()
     {
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
@@ -38,10 +38,30 @@ public sealed class LogRecreateSummariesStepTests
             .SingleAsync(x => x.Period == 5 && x.UserId == "user");
         Assert.Equal(5, row.Period);
         Assert.Equal("user", row.UserId); // Normalized
+        Assert.Equal(harness.FpsYear, row.FpsYear);
         Assert.True((DateTime.UtcNow - row.DateDone).TotalSeconds < 10); // DateDone is recent
     }
 
-    [Fact(Skip = "Requires a live Postgres instance; not run in CI.")]
+    [SkippableFact]
+    public async Task ExecuteCoreAsync_MonthWithoutPeriod_StoresRunYear()
+    {
+        // D14.3: the year was looked up from tblperiod and stored as 0 when the run's period was missing.
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+        const int monthWithoutPeriod = 13;
+
+        var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+        var step = new LogRecreateSummariesStep(monthWithoutPeriod, harness.FpsYear, "DOMAIN\\user3");
+
+        var result = await step.ExecuteAsync(context, CancellationToken.None);
+
+        Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
+        var row = await db.RsRecreateSummariesLog.AsNoTracking()
+            .SingleAsync(x => x.Period == monthWithoutPeriod && x.UserId == "user3");
+        Assert.Equal(harness.FpsYear, row.FpsYear);
+    }
+
+    [SkippableFact]
     public async Task ExecuteCoreAsync_ResyncsSequenceWhenBehindExistingExplicitIdRows()
     {
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
