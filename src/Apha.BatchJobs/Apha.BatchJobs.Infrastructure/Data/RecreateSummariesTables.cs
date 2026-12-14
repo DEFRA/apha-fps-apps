@@ -277,61 +277,6 @@ internal sealed class RsTblkPeriodMonthTable
     public int MonthNo { get; set; }
 }
 
-internal sealed class RsQryJobMonthSubContractsView
-{
-    public required string Project { get; set; }
-    public int Month { get; set; }
-    public decimal? Total { get; set; }
-    public decimal? Animals { get; set; }
-    public decimal? Other { get; set; }
-}
-
-internal sealed class RsQryJobMonthTimeView
-{
-    public required string Project { get; set; }
-    public int Month { get; set; }
-    public double? SumOfCost { get; set; }
-    public double? SumOfHours { get; set; }
-    public decimal? SumOfPayRate { get; set; }
-}
-
-internal sealed class RsQryJobMonthMilestoneView
-{
-    public required string Project { get; set; }
-    public int DueMonth { get; set; }
-    public double? MstoneDue { get; set; }
-    public double? DueDone { get; set; }
-    public double? OnTime { get; set; }
-}
-
-internal sealed class RsQryJobMonthTransfersTotalView
-{
-    public required string Project { get; set; }
-    public int Month { get; set; }
-    public decimal? SumOfTransferCost { get; set; }
-}
-
-internal sealed class RsQryJobMonthInvoicesView
-{
-    public required string ProjectParent { get; set; }
-    public int Month { get; set; }
-    public decimal? SumOfAmount1 { get; set; }
-    public decimal? WorkCost { get; set; }
-}
-
-internal sealed class RsQryJobMonthPortfolioSalesView
-{
-    public required string PlanPortfolio { get; set; }
-    public int Month { get; set; }
-    public decimal? Fee { get; set; }
-}
-
-internal sealed class RsQryJobMonthTotProfileView
-{
-    public required string Project { get; set; }
-    public decimal? SumOfCostProfile { get; set; }
-}
-
 internal sealed class RsRecreateSummariesLogTable
 {
     public int Id { get; set; }
