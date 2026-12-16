@@ -21,8 +21,9 @@ internal sealed class RefreshPeriodMoStep : RecreateSummariesExecutionStepBase
         var db = context.DbContext;
         var fpsYear = context.FpsYear;
 
+        // Delete only this year's snapshot: all years share the table.
         await db.RsPeriodMonthlyOutput
-            .Where(x => x.Period == _period)
+            .Where(x => x.Period == _period && x.FpsYear == fpsYear)
             .ExecuteDeleteAsync(cancellationToken);
 
         // Keep the SERIAL sequence in sync with current table state.
@@ -40,7 +41,7 @@ internal sealed class RefreshPeriodMoStep : RecreateSummariesExecutionStepBase
                 p.parentproject,
                 p.oracleprojectcode,
                 p.subaccountcode,
-                CASE WHEN COALESCE(p.isdefraproject, 0) = 0 THEN 'No' ELSE 'Yes' END,
+                CASE p.isdefraproject WHEN 0 THEN 'No' ELSE 'Yes' END,
                 c.profitcentre,
                 c.costcentre,
                 mo.month,
@@ -50,17 +51,19 @@ internal sealed class RefreshPeriodMoStep : RecreateSummariesExecutionStepBase
                 mo.testcode,
                 mo.volume,
                 tr.unitprice,
-                tr.unitprice * mo.volume::numeric,
+                (tr.unitprice::numeric * mo.volume::numeric)::numeric(19,4),
                 {fpsYear}
             FROM fps.monthlyoutput AS mo
             INNER JOIN fps.workgroup AS wg
                 ON mo.workgroup = wg.workgroup
+               AND wg.fpsyear = mo.fpsyear
             INNER JOIN fps.tlkptestreqmt AS tr
                 ON mo.buyer = tr.projectbuyercode
                AND mo.testcode = tr.testcode
-               AND tr.fpsyear = {fpsYear}
+               AND tr.fpsyear = mo.fpsyear
             INNER JOIN fps.tlkpproject AS p
                 ON mo.buyer = p.parentproject
+               AND p.fpsyear = mo.fpsyear
             LEFT JOIN fps.costcentre AS c
                 ON p.costcentre = c.costcentre
                AND p.fpsyear = c.fpsyear

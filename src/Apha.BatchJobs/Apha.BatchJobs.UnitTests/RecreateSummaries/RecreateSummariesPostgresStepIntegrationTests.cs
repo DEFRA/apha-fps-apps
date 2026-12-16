@@ -135,9 +135,10 @@ public sealed class RecreateSummariesPostgresStepIntegrationTests : IAsyncLifeti
 
         await context.Database.ExecuteSqlRawAsync(@"
             INSERT INTO fps.period_monthlyoutput
-                (period, project, isdefraproject, month, spc, testcode, workgroup)
+                (period, project, isdefraproject, month, spc, testcode, workgroup, fpsyear)
             VALUES
-                (6, 'OLD', 'No', 1, 'SPC0', 'OLDT', 'OLDWG');
+                (6, 'OLD', 'No', 1, 'SPC0', 'OLDT', 'OLDWG', 2026),
+                (6, 'OTHERYEAR', 'No', 1, 'SPC0', 'OLDT', 'OLDWG', 2025);
 
             INSERT INTO fps.tlkpproject
                 (parentproject, projecttitle, program, customer, transferincome, custincome, projectstatus, disease,
@@ -163,13 +164,15 @@ public sealed class RecreateSummariesPostgresStepIntegrationTests : IAsyncLifeti
 
         Assert.True(result.Status == StepStatus.Success, result.ErrorMessage ?? "Expected success status");
 
-        var rowCount = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_monthlyoutput WHERE period = 6");
+        var rowCount = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_monthlyoutput WHERE period = 6 AND fpsyear = 2026");
+        var otherYearRows = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_monthlyoutput WHERE period = 6 AND fpsyear = 2025 AND project = 'OTHERYEAR'");
         var totalCost = await ScalarNullableDecimalAsync(
             "SELECT totalcost::numeric FROM fps.period_monthlyoutput WHERE period = 6 AND project = 'PRJMO' AND month = 2");
         var defraFlag = await ScalarStringAsync(
             "SELECT isdefraproject FROM fps.period_monthlyoutput WHERE period = 6 AND project = 'PRJMO' AND month = 2");
 
         Assert.Equal(1, rowCount);
+        Assert.Equal(1, otherYearRows); // another year's snapshot for the same period is left untouched
         Assert.Equal(14.0m, totalCost);
         Assert.Equal("Yes", defraFlag);
     }
@@ -221,9 +224,10 @@ public sealed class RecreateSummariesPostgresStepIntegrationTests : IAsyncLifeti
 
         await context.Database.ExecuteSqlRawAsync(@"
             INSERT INTO fps.period_proj_subcontract
-                (period, subcontcounter, project, isdefraproject, month)
+                (period, subcontcounter, project, isdefraproject, month, fpsyear)
             VALUES
-                (6, 999, 'OLD', 'No', 1);
+                (6, 999, 'OLD', 'No', 1, 2026),
+                (6, 998, 'OTHERYEAR', 'No', 1, 2025);
 
             INSERT INTO fps.tlkpproject
                 (parentproject, projecttitle, program, customer, transferincome, custincome, projectstatus, disease,
@@ -240,11 +244,13 @@ public sealed class RecreateSummariesPostgresStepIntegrationTests : IAsyncLifeti
 
         Assert.True(result.Status == StepStatus.Success, result.ErrorMessage ?? "Expected success status");
 
-        var rowCount = await ScalarIntAsync("SELECT COUNT(*) FROM fps.period_proj_subcontract WHERE period = 6");
+        var rowCount = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_proj_subcontract WHERE period = 6 AND fpsyear = 2026");
+        var otherYearRows = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_proj_subcontract WHERE period = 6 AND fpsyear = 2025 AND project = 'OTHERYEAR'");
         var defraFlag = await ScalarStringAsync(
             "SELECT isdefraproject FROM fps.period_proj_subcontract WHERE period = 6 AND subcontcounter = 100");
 
         Assert.Equal(1, rowCount);
+        Assert.Equal(1, otherYearRows); // another year's snapshot for the same period is left untouched
         Assert.Equal("No", defraFlag);
     }
 
@@ -257,9 +263,10 @@ public sealed class RecreateSummariesPostgresStepIntegrationTests : IAsyncLifeti
 
         await context.Database.ExecuteSqlRawAsync(@"
             INSERT INTO fps.period_timecostcalcs
-                (period, project, month, defraproject, spc, name, spnumber)
+                (period, project, month, defraproject, spc, name, spnumber, fpsyear)
             VALUES
-                (6, 'OLD', 1, 'No', 'SPC0', 'OLDUSER', 'OLDSP');
+                (6, 'OLD', 1, 'No', 'SPC0', 'OLDUSER', 'OLDSP', 2026),
+                (6, 'OTHERYEAR', 1, 'No', 'SPC0', 'OLDUSER', 'OLDSP', 2025);
 
             INSERT INTO fps.tlkpproject
                 (parentproject, projecttitle, program, customer, transferincome, custincome, projectstatus, disease,
@@ -287,13 +294,15 @@ public sealed class RecreateSummariesPostgresStepIntegrationTests : IAsyncLifeti
 
         Assert.True(result.Status == StepStatus.Success, result.ErrorMessage ?? "Expected success status");
 
-        var rowCount = await ScalarIntAsync("SELECT COUNT(*) FROM fps.period_timecostcalcs WHERE period = 6");
+        var rowCount = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_timecostcalcs WHERE period = 6 AND fpsyear = 2026");
+        var otherYearRows = await ScalarIntAsync("SELECT COUNT(*)::int FROM fps.period_timecostcalcs WHERE period = 6 AND fpsyear = 2025 AND project = 'OTHERYEAR'");
         var totalCost = await ScalarNullableDecimalAsync(
             "SELECT totalcost FROM fps.period_timecostcalcs WHERE period = 6 AND project = 'PRJTCC' AND month = 5 AND name = 'User 1'");
         var spNumber = await ScalarStringAsync(
             "SELECT spnumber FROM fps.period_timecostcalcs WHERE period = 6 AND project = 'PRJTCC' AND month = 5 AND name = 'User 1'");
 
         Assert.Equal(1, rowCount);
+        Assert.Equal(1, otherYearRows); // another year's snapshot for the same period is left untouched
         Assert.Equal(10m, totalCost);
         Assert.Equal("SPN1", spNumber);
     }

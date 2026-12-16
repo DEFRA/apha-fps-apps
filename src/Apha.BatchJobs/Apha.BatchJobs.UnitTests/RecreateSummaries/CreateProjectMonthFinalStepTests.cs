@@ -128,4 +128,46 @@ public sealed class CreateProjectMonthFinalStepTests
         Assert.Equal(4d, row.PayCosts);
         Assert.Equal(4d, row.CumPayCosts);
     }
+
+    [SkippableFact]
+    [Trait("Category", "Integration")]
+    public async Task ExecuteCoreAsync_FourDecimalValues_AreNotRoundedToPence()
+    {
+        // D13.1: the model mapped these columns as money, so EF sent the values as money and they were
+        // stored to 2 decimal places. The baseline (SQL Server money) keeps 4.
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+        var project = harness.Id("P1");
+        var year = harness.FpsYear;
+
+        var columnType = await harness.ScalarStringAsync(@"
+            SELECT data_type FROM information_schema.columns
+            WHERE table_schema = 'fps' AND table_name = 'projectmonthfinal' AND column_name = 'timecosts'");
+        Skip.If(columnType != "numeric", $"projectmonthfinal.timecosts is {columnType ?? "missing"}, not numeric.");
+
+        await harness.ExecuteSqlAsync($@"
+            INSERT INTO fps.projectmonth2 (project, monthno, fpsyear, timecosts, totalcost)
+            VALUES ('{project}', 1, {year}, 1.2345, 35.1234);
+
+            INSERT INTO fps.projectmonth3 (project, endperiod, periodname, fpsyear, cumcost)
+            VALUES ('{project}', 1, 'P01', {year}, 70.5678);
+
+            INSERT INTO fps.projectmonthcasework (project, monthno, fpsyear, cwdebit)
+            VALUES ('{project}', 1, {year}, 2.3456);
+        ");
+
+        var deleteResult = await harness.ExecuteStepAsync("DeleteProjectMonthFinalStep");
+        Assert.True(deleteResult.Status == StepStatus.Success, deleteResult.ErrorMessage);
+
+        var result = await harness.ExecuteStepAsync("CreateProjectMonthFinalStep", 1);
+        Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
+
+        var row = await db.RsProjectMonthFinal.AsNoTracking()
+            .SingleAsync(x => x.Project == project && x.MonthNo == 1 && x.FpsYear == year);
+
+        Assert.Equal(1.2345m, row.TimeCosts);
+        Assert.Equal(35.1234m, row.TotalCost);
+        Assert.Equal(70.5678m, row.CumCost);
+        Assert.Equal(2.3456m, row.CwDebit);
+    }
 }

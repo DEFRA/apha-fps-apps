@@ -24,12 +24,6 @@ internal sealed class LogRecreateSummariesStep : RecreateSummariesExecutionStepB
     {
         var db = context.DbContext;
 
-        var fpsYear = await db.RsTblPeriod
-            .AsNoTracking()
-            .Where(p => p.EndPeriod == _month && p.FpsYear == _year)
-            .Select(p => p.FpsYear)
-            .FirstOrDefaultAsync(cancellationToken);
-
         // Keep the SERIAL sequence in sync with current table state.
         await db.Database.ExecuteSqlRawAsync(@"
             SELECT setval(
@@ -42,7 +36,7 @@ internal sealed class LogRecreateSummariesStep : RecreateSummariesExecutionStepB
             UserId = NormalizeTriggeredBy(_triggeredBy),
             Period = _month,
             DateDone = DateTime.UtcNow,
-            FpsYear = fpsYear
+            FpsYear = _year
         }, cancellationToken);
 
         return await db.SaveChangesAsync(cancellationToken);

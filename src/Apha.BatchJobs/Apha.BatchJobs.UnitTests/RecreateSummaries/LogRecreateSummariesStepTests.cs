@@ -14,7 +14,12 @@ namespace Apha.BatchJobs.UnitTests.RecreateSummaries;
 [Trait("Category", "Integration")]
 public sealed class LogRecreateSummariesStepTests
 {
-    [Fact(Skip = "Requires a live Postgres instance; not run in CI.")]
+    // The step calls setval on fps.recreatesummaries_log_id_seq, and sequence changes are not rolled back
+    // with the test transaction. Remove the Skip only when running against an isolated database.
+    private const string SharedSequenceSkipReason =
+        "Changes fps.recreatesummaries_log_id_seq, which is not rolled back; run only against an isolated database.";
+
+    [Fact(Skip = SharedSequenceSkipReason)]
     public async Task ExecuteCoreAsync_SuccessPath()
     {
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
@@ -38,10 +43,30 @@ public sealed class LogRecreateSummariesStepTests
             .SingleAsync(x => x.Period == 5 && x.UserId == "user");
         Assert.Equal(5, row.Period);
         Assert.Equal("user", row.UserId); // Normalized
+        Assert.Equal(harness.FpsYear, row.FpsYear);
         Assert.True((DateTime.UtcNow - row.DateDone).TotalSeconds < 10); // DateDone is recent
     }
 
-    [Fact(Skip = "Requires a live Postgres instance; not run in CI.")]
+    [Fact(Skip = SharedSequenceSkipReason)]
+    public async Task ExecuteCoreAsync_MonthWithoutPeriod_StoresRunYear()
+    {
+        // D14.3: the year was looked up from tblperiod and stored as 0 when the run's period was missing.
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+        const int monthWithoutPeriod = 13;
+
+        var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+        var step = new LogRecreateSummariesStep(monthWithoutPeriod, harness.FpsYear, "DOMAIN\\user3");
+
+        var result = await step.ExecuteAsync(context, CancellationToken.None);
+
+        Assert.True(result.Status == StepStatus.Success, result.ErrorMessage);
+        var row = await db.RsRecreateSummariesLog.AsNoTracking()
+            .SingleAsync(x => x.Period == monthWithoutPeriod && x.UserId == "user3");
+        Assert.Equal(harness.FpsYear, row.FpsYear);
+    }
+
+    [Fact(Skip = SharedSequenceSkipReason)]
     public async Task ExecuteCoreAsync_ResyncsSequenceWhenBehindExistingExplicitIdRows()
     {
         await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();

@@ -69,13 +69,6 @@ public class BatchJobsDbContext : DbContext
     internal DbSet<RsProjectMonthFinalTable> RsProjectMonthFinal { get; set; }
     internal DbSet<RsTblPeriodTable> RsTblPeriod { get; set; }
     internal DbSet<RsTblkPeriodMonthTable> RsTblkPeriodMonth { get; set; }
-    internal DbSet<RsQryJobMonthSubContractsView> RsQryJobMonthSubContracts { get; set; }
-    internal DbSet<RsQryJobMonthTimeView> RsQryJobMonthTime { get; set; }
-    internal DbSet<RsQryJobMonthMilestoneView> RsQryJobMonthMilestone { get; set; }
-    internal DbSet<RsQryJobMonthTransfersTotalView> RsQryJobMonthTransfersTotal { get; set; }
-    internal DbSet<RsQryJobMonthInvoicesView> RsQryJobMonthInvoices { get; set; }
-    internal DbSet<RsQryJobMonthPortfolioSalesView> RsQryJobMonthPortfolioSales { get; set; }
-    internal DbSet<RsQryJobMonthTotProfileView> RsQryJobMonthTotProfile { get; set; }
     internal DbSet<RsRecreateSummariesLogTable> RsRecreateSummariesLog { get; set; }
     internal DbSet<RsCostCentreTable> RsCostCentre { get; set; }
     internal DbSet<RsMonthlyOutputTable> RsMonthlyOutput { get; set; }
@@ -1509,23 +1502,23 @@ public class BatchJobsDbContext : DbContext
             entity.HasKey(e => new { e.Project, e.MonthNo, e.FpsYear });
             entity.Property(e => e.Project).HasColumnName("project");
             entity.Property(e => e.MonthNo).HasColumnName("monthno").HasConversion<double>();
-            entity.Property(e => e.CostProfile).HasColumnName("costprofile").HasColumnType("money");
-            entity.Property(e => e.SubContracts).HasColumnName("subcontracts").HasColumnType("money");
-            entity.Property(e => e.Animals).HasColumnName("animals").HasColumnType("money");
-            entity.Property(e => e.NonAnimals).HasColumnName("nonanimals").HasColumnType("money");
-            entity.Property(e => e.TimeCosts).HasColumnName("timecosts").HasColumnType("money");
-            entity.Property(e => e.TransferCosts).HasColumnName("transfercosts").HasColumnType("money");
-            entity.Property(e => e.TotalCost).HasColumnName("totalcost").HasColumnType("money");
-            entity.Property(e => e.Invoices).HasColumnName("invoices").HasColumnType("money");
-            entity.Property(e => e.Coiw).HasColumnName("coiw").HasColumnType("money");
-            entity.Property(e => e.PortSales).HasColumnName("portsales").HasColumnType("money");
-            entity.Property(e => e.CumCost).HasColumnName("cumcost").HasColumnType("money");
-            entity.Property(e => e.CumProfile).HasColumnName("cumprofile").HasColumnType("money");
+            entity.Property(e => e.CostProfile).HasColumnName("costprofile").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.SubContracts).HasColumnName("subcontracts").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.Animals).HasColumnName("animals").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.NonAnimals).HasColumnName("nonanimals").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.TimeCosts).HasColumnName("timecosts").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.TransferCosts).HasColumnName("transfercosts").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.TotalCost).HasColumnName("totalcost").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.Invoices).HasColumnName("invoices").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.Coiw).HasColumnName("coiw").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.PortSales).HasColumnName("portsales").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumCost).HasColumnName("cumcost").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumProfile).HasColumnName("cumprofile").HasColumnType("numeric(19,4)");
             entity.Property(e => e.PeriodName).HasColumnName("periodname");
-            entity.Property(e => e.SumOfCostProfile).HasColumnName("sumofcostprofile").HasColumnType("money");
-            entity.Property(e => e.CumInvoices).HasColumnName("cuminvoices").HasColumnType("money");
-            entity.Property(e => e.CumCoiw).HasColumnName("cumcoiw").HasColumnType("money");
-            entity.Property(e => e.CumPortSales).HasColumnName("cumportsales").HasColumnType("money");
+            entity.Property(e => e.SumOfCostProfile).HasColumnName("sumofcostprofile").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumInvoices).HasColumnName("cuminvoices").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumCoiw).HasColumnName("cumcoiw").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumPortSales).HasColumnName("cumportsales").HasColumnType("numeric(19,4)");
             entity.Property(e => e.MstoneDue).HasColumnName("mstonedue").HasConversion<int?>();
             entity.Property(e => e.DueDone).HasColumnName("due__done");
             entity.Property(e => e.OnTime).HasColumnName("ontime");
@@ -1533,10 +1526,10 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.SumOfDueDone).HasColumnName("sumofdue__done");
             entity.Property(e => e.SumOfOnTime).HasColumnName("sumofontime");
             entity.Property(e => e.CumFlag).HasColumnName("cumflag").HasConversion<double?>();
-            entity.Property(e => e.CwDebit).HasColumnName("cwdebit").HasColumnType("money");
-            entity.Property(e => e.CwCredit).HasColumnName("cwcredit").HasColumnType("money");
-            entity.Property(e => e.CumCwDebit).HasColumnName("cumcwdebit").HasColumnType("money");
-            entity.Property(e => e.CumCwCredit).HasColumnName("cumcwcredit").HasColumnType("money");
+            entity.Property(e => e.CwDebit).HasColumnName("cwdebit").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CwCredit).HasColumnName("cwcredit").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumCwDebit).HasColumnName("cumcwdebit").HasColumnType("numeric(19,4)");
+            entity.Property(e => e.CumCwCredit).HasColumnName("cumcwcredit").HasColumnType("numeric(19,4)");
             entity.Property(e => e.TotalHours).HasColumnName("totalhours");
             entity.Property(e => e.CumTotalHours).HasColumnName("cumtotalhours");
             entity.Property(e => e.CumSubContracts).HasColumnName("cumsubcontracts");
@@ -1562,6 +1555,7 @@ public class BatchJobsDbContext : DbContext
             entity.HasKey(e => new { e.PeriodName, e.MonthNo });
             entity.Property(e => e.PeriodName).HasColumnName("periodname");
             entity.Property(e => e.MonthNo).HasColumnName("monthno").HasConversion<double>();
+            entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
         });
 
         modelBuilder.Entity<RsTblkpProfitCentreTable>(entity =>
@@ -1677,6 +1671,7 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.Volume).HasColumnName("volume");
             entity.Property(e => e.TestPrice).HasColumnName("testprice");
             entity.Property(e => e.TotalCost).HasColumnName("totalcost");
+            entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
         });
 
         modelBuilder.Entity<RsProjSubContractTable>(entity =>
@@ -1694,7 +1689,7 @@ public class BatchJobsDbContext : DbContext
         modelBuilder.Entity<RsPeriodProjSubContractTable>(entity =>
         {
             entity.ToTable("period_proj_subcontract", schema: "fps");
-            entity.HasKey(e => new { e.Period, e.SubContCounter });
+            entity.HasKey(e => new { e.Period, e.SubContCounter, e.FpsYear });
             entity.Property(e => e.Period).HasColumnName("period");
             entity.Property(e => e.SubContCounter).HasColumnName("subcontcounter");
             entity.Property(e => e.Project).HasColumnName("project");
@@ -1703,7 +1698,7 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.IsDefraProject).HasColumnName("isdefraproject");
             entity.Property(e => e.Opc).HasColumnName("opc");
             entity.Property(e => e.Occ).HasColumnName("occ");
-            entity.Property(e => e.Month).HasColumnName("month").HasConversion<double>();
+            entity.Property(e => e.Month).HasColumnName("month").HasConversion<double?>();
             entity.Property(e => e.Amount).HasColumnName("amount");
             entity.Property(e => e.AcctCode).HasColumnName("acctcode");
             entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
@@ -1741,6 +1736,7 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.Overhead).HasColumnName("overhead").HasColumnType("money");
             entity.Property(e => e.Time).HasColumnName("time");
             entity.Property(e => e.TotalCost).HasColumnName("totalcost").HasColumnType("money");
+            entity.Property(e => e.FpsYear).HasColumnName("fpsyear");
         });
 
         modelBuilder.Entity<RsRecreateSummariesLogTable>(entity =>
@@ -1812,87 +1808,6 @@ public class BatchJobsDbContext : DbContext
             entity.Property(e => e.PactId).HasColumnName("pactid");
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.WorkGroupGrade).HasColumnName("workgroupgrade");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthSubContractsView>(entity =>
-        {
-            entity.ToView("qryjobmonth_subcontracts", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.Project).HasColumnName("project");
-            entity.Property(e => e.Month)
-                  .HasColumnName("month")
-                  .HasConversion<double>();
-            entity.Property(e => e.Total).HasColumnName("total");
-            entity.Property(e => e.Animals).HasColumnName("animals");
-            entity.Property(e => e.Other).HasColumnName("other");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthTimeView>(entity =>
-        {
-            entity.ToView("qryjobmonth_time", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.Project).HasColumnName("project");
-            entity.Property(e => e.Month)
-                  .HasColumnName("month")
-                  .HasConversion<double>();
-            entity.Property(e => e.SumOfCost).HasColumnName("sumofcost");
-            entity.Property(e => e.SumOfHours).HasColumnName("sumofhours");
-            entity.Property(e => e.SumOfPayRate).HasColumnName("sumofpayrate");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthMilestoneView>(entity =>
-        {
-            entity.ToView("qryjobmonthmilestone", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.Project).HasColumnName("project");
-            entity.Property(e => e.DueMonth)
-                  .HasColumnName("duemonth")
-                  .HasConversion<double>();
-            entity.Property(e => e.MstoneDue).HasColumnName("mstonedue");
-            entity.Property(e => e.DueDone).HasColumnName("due__done");
-            entity.Property(e => e.OnTime).HasColumnName("ontime");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthTransfersTotalView>(entity =>
-        {
-            entity.ToView("qryjobmonth_transferstotal", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.Project).HasColumnName("project");
-            entity.Property(e => e.Month)
-                  .HasColumnName("month")
-                  .HasConversion<double>();
-            entity.Property(e => e.SumOfTransferCost).HasColumnName("sumoftransfercost");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthInvoicesView>(entity =>
-        {
-            entity.ToView("qryjobmonth_invoices", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.ProjectParent).HasColumnName("projectparent");
-            entity.Property(e => e.Month)
-                  .HasColumnName("month")
-                  .HasConversion<double>();
-            entity.Property(e => e.SumOfAmount1).HasColumnName("sumofamount1");
-            entity.Property(e => e.WorkCost).HasColumnName("workcost");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthPortfolioSalesView>(entity =>
-        {
-            entity.ToView("qryjobmonthportfoliosales", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.PlanPortfolio).HasColumnName("planportfolio");
-            entity.Property(e => e.Month)
-                  .HasColumnName("month")
-                  .HasConversion<double>();
-            entity.Property(e => e.Fee).HasColumnName("fee");
-        });
-
-        modelBuilder.Entity<RsQryJobMonthTotProfileView>(entity =>
-        {
-            entity.ToView("qryjobmonth_totprofile", schema: "fps");
-            entity.HasNoKey();
-            entity.Property(e => e.Project).HasColumnName("project");
-            entity.Property(e => e.SumOfCostProfile).HasColumnName("sumofcostprofile").HasColumnType("money");
         });
     }
 }

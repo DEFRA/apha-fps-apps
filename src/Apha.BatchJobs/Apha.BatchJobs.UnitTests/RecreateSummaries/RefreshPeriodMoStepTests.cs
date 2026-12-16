@@ -246,4 +246,98 @@ public sealed class RefreshPeriodMoStepTests
         Assert.Equal(4d, rows[0].Volume ?? 0d);
         Assert.Equal(12m, rows[0].TestPrice ?? 0m);
     }
+
+    [SkippableFact]
+    public async Task ExecuteCoreAsync_SameWorkGroupInTwoYears_InsertsOnceWithRunYearValues()
+    {
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+
+        var previousYear = harness.FpsYear - 1;
+        var yearConfigured = await harness.ScalarIntAsync($"SELECT count(*)::int FROM fps.tblyearmaster WHERE fpsyear = {previousYear}");
+        Skip.If(yearConfigured == 0, $"FPS year {previousYear} is not in tblyearmaster in the test database.");
+
+        var period = 1001;
+        var project = harness.Id("PRJMOWG");
+        var program = "PRGMOWG";
+        var workGroup = harness.Id("WG6");   // same workgroup code in both years
+        var testCode = harness.Id("T6");
+        var currentPc = harness.Id("PC6");
+        var previousPc = harness.Id("PC7");
+        var currentCostCentre = Random.Shared.Next(700001, 749999);
+        var previousCostCentre = Random.Shared.Next(750000, 799999);
+
+        await harness.ExecuteSqlAsync($@"
+            INSERT INTO fps.tlkpprogram (programno, fpsyear, sector_name)
+            VALUES ('{program}', {harness.FpsYear}, 'charge');
+
+            INSERT INTO fps.tlkpproject
+                (parentproject, projecttitle, program, customer, transferincome, custincome, projectstatus, disease,
+                 contract, isdefraproject, costcentre, oracleprojectcode, subaccountcode, incomeaccountcode, fpsyear)
+            VALUES
+                ('{project}', 'Project MO Workgroup', '{program}', 'Cust', 0::money, 0::money, 'Active', 'General',
+                 'Contract', 0, {currentCostCentre}, 'OPC-CUR', 'SAC-CUR', 'IA-CUR', {harness.FpsYear});
+
+            INSERT INTO fps.tblkpprofitcentre (profitcentre, profitcentrename, division, fpsyear)
+            VALUES ('{currentPc}', 'Profit Centre Current', (SELECT divname FROM fps.tlkpdivision LIMIT 1), {harness.FpsYear}),
+                   ('{previousPc}', 'Profit Centre Previous', (SELECT divname FROM fps.tlkpdivision LIMIT 1), {previousYear});
+
+            INSERT INTO fps.costcentre (costcentre, profitcentre, fpsyear)
+            VALUES ({currentCostCentre}, '{currentPc}', {harness.FpsYear}),
+                   ({previousCostCentre}, '{previousPc}', {previousYear});
+
+            INSERT INTO fps.workgroup (workgroup, profitcentre, costcentre, fpsyear)
+            VALUES ('{workGroup}', '{currentPc}', {currentCostCentre}, {harness.FpsYear}),
+                   ('{workGroup}', '{previousPc}', {previousCostCentre}, {previousYear});
+
+            INSERT INTO fps.testorproduct (itemcode, owner, jobstatus, defraunitprice, fpsyear)
+            VALUES ('{testCode}', 'PA', 'AC', 1::money, {harness.FpsYear});
+
+            INSERT INTO fps.tlkptestreqmt (testcode, buyer, unitprice, norequired, projectbuyercode, active, fpsyear)
+            VALUES ('{testCode}', '{project}', 10::money, 1, '{project}', 1, {harness.FpsYear});
+
+            INSERT INTO fps.tlkptestcapability (testcode, workgroup, planportfolio, fpsyear)
+            VALUES ('{testCode}', '{workGroup}', '{project}', {harness.FpsYear});
+
+            INSERT INTO fps.monthlyoutput (buyer, workgroup, testcode, month, volume, fpsyear)
+            VALUES ('{project}', '{workGroup}', '{testCode}', 1, 5, {harness.FpsYear});
+        ");
+
+        var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+        var result = await new RefreshPeriodMoStep(period).ExecuteAsync(context, CancellationToken.None);
+
+        Assert.Equal(StepStatus.Success, result.Status);
+
+        // Without the year on the workgroup join, this row would repeat once per year.
+        var row = await db.RsPeriodMonthlyOutput.AsNoTracking()
+            .SingleAsync(x => x.Period == period && x.Project == project);
+
+        Assert.Equal(currentPc, row.Spc);
+        Assert.Equal((double)currentCostCentre, row.Scc ?? 0d);
+        Assert.Equal(harness.FpsYear, row.FpsYear);
+    }
+
+    [SkippableFact]
+    public async Task ExecuteCoreAsync_KeepsSnapshotOfOtherYearsForSamePeriod()
+    {
+        await using var harness = await RecreateSummariesPostgresTestHarness.CreateAsync();
+        var db = harness.DbContext;
+
+        var period = 1002;
+        var otherYearProject = harness.Id("PRJMOOLD");
+
+        await harness.ExecuteSqlAsync($@"
+            INSERT INTO fps.period_monthlyoutput (period, project, isdefraproject, month, spc, testcode, workgroup, fpsyear)
+            VALUES ({period}, '{otherYearProject}', 'No', 1, 'SPC0', 'OLDT', 'OLDWG', {harness.FpsYear - 1});
+        ");
+
+        var context = new RecreateSummariesExecutionContext(db, new NpgsqlConnection(), harness.FpsYear);
+        var result = await new RefreshPeriodMoStep(period).ExecuteAsync(context, CancellationToken.None);
+
+        Assert.Equal(StepStatus.Success, result.Status);
+
+        var otherYearRows = await db.RsPeriodMonthlyOutput.AsNoTracking()
+            .CountAsync(x => x.Period == period && x.Project == otherYearProject && x.FpsYear == harness.FpsYear - 1);
+        Assert.Equal(1, otherYearRows);
+    }
 }

@@ -21,13 +21,15 @@ internal sealed class RefreshPeriodPscStep : RecreateSummariesExecutionStepBase
         var db = context.DbContext;
         var fpsYear = context.FpsYear;
 
+        // Delete only this year's snapshot: all years share the table.
         await db.RsPeriodProjSubContract
-            .Where(x => x.Period == _period)
+            .Where(x => x.Period == _period && x.FpsYear == fpsYear)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Rows with no month are copied, as in the baseline.
         var rows = await (
             from psc in db.RsProjSubContract.AsNoTracking()
-            where psc.FpsYear == fpsYear && psc.Month != null
+            where psc.FpsYear == fpsYear
             join p in db.RsTlkpProject.AsNoTracking()
                 on new { Project = psc.Project, psc.FpsYear }
                 equals new { Project = p.ParentProject, p.FpsYear }
@@ -43,10 +45,10 @@ internal sealed class RefreshPeriodPscStep : RecreateSummariesExecutionStepBase
                 Project = psc.Project,
                 OracleProjectCode = p.OracleProjectCode,
                 SubAccountCode = p.SubAccountCode,
-                IsDefraProject = (p.IsDefraProject ?? 0) == 0 ? "No" : "Yes",
+                IsDefraProject = p.IsDefraProject == 0 ? "No" : "Yes",
                 Opc = cc != null ? cc.ProfitCentre : null,
                 Occ = cc != null ? cc.CostCentre : null,
-                Month = psc.Month!.Value,
+                Month = psc.Month,
                 Amount = psc.Amount,
                 AcctCode = psc.AcctCode,
                 FpsYear = fpsYear
